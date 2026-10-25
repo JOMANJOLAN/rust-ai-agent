@@ -7,6 +7,14 @@ edition = "2024"
 name = "stream_chat"
 path = "examples/stream_chat.rs"
 
+[[example]]
+name = "structured_chat"
+path = "examples/structured_chat.rs"
+
+[[example]]
+name = "tool_call"
+path = "examples/tool_call.rs"
+
 [dependencies]
 anyhow = "1.0.104"
 async-openai = { version = "0.42.2", features = ["chat-completion"] }

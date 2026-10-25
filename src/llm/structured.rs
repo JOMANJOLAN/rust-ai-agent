@@ -50,7 +50,7 @@ pub async fn chat_completion_structured(
 
     let response = client.chat().create(request).await?;
 
-    // tracing::info!("Response: {:#?}", response);
+    tracing::info!("Response: {:#?}", response);
 
     let plan = response
         .choices
