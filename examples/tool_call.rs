@@ -1,4 +1,4 @@
-use ai_agent::{constant::DEEPSEEK_FLASH, llm::complete::chat_completion, tools::tools};
+use ai_agent::{constant::DEEPSEEK_FLASH, llm::complete::chat_completion, tools::build_toolbox};
 use tracing::Level;
 use tracing_subscriber::FmtSubscriber;
 
@@ -11,7 +11,7 @@ async fn main() -> anyhow::Result<()> {
         .finish();
     tracing::subscriber::set_global_default(subscriber)?;
 
-    let tools = tools();
+    let toolbox = build_toolbox();
 
     let result = chat_completion(
         DEEPSEEK_FLASH,
@@ -22,7 +22,7 @@ async fn main() -> anyhow::Result<()> {
 你的训练数据有截止日期，可能已经过时，请始终优先信任工具返回的内容。"#,
         ),
         "2026世界杯决赛的比分是？",
-        tools.clone(),
+        &toolbox,
     )
     .await?;
 
@@ -32,7 +32,7 @@ async fn main() -> anyhow::Result<()> {
         DEEPSEEK_FLASH,
         Some("你是一个全能的助手"),
         "5876乘以675是多少？",
-        tools,
+        &toolbox,
     )
     .await?;
 
