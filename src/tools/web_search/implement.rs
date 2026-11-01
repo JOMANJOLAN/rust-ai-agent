@@ -18,7 +18,7 @@ impl Tool for WebSearchTool {
         "Search the web for current information on a given query."
     }
 
-    fn parameter(&self) -> Value {
+    fn parameters(&self) -> Value {
         serde_json::to_value(schema_for!(WebSearchArgs))
             .expect("Failed to serialize WebSearchArgs schema")
     }

@@ -12,7 +12,7 @@ async fn main() -> anyhow::Result<()> {
 
     tracing::subscriber::set_global_default(subscriber)?;
 
-    let toolbox = build_toolbox();
+    let toolbox = build_toolbox().await?;
 
     let system_prompt = r#"
 你是一个全能助手；

@@ -11,7 +11,7 @@ async fn main() -> anyhow::Result<()> {
         .finish();
     tracing::subscriber::set_global_default(subscriber)?;
 
-    let toolbox = build_toolbox();
+    let toolbox = build_toolbox().await?;
 
     let result = chat_completion(
         DEEPSEEK_FLASH,

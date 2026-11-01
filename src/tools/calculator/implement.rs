@@ -16,7 +16,7 @@ impl Tool for CalculatorTool {
         "Perform basic arithmetic operations: add, subtract, multiply, divide."
     }
 
-    fn parameter(&self) -> serde_json::Value {
+    fn parameters(&self) -> serde_json::Value {
         serde_json::to_value(schema_for!(CalculatorArgs))
             .expect("Failed to serialize CalculatorArgs schema")
     }

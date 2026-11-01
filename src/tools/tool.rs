@@ -7,7 +7,7 @@ pub trait Tool: Sync + Send {
 
     fn description(&self) -> &str;
 
-    fn parameter(&self) -> Value;
+    fn parameters(&self) -> Value;
 
     async fn execute(&self, args_json: &str) -> anyhow::Result<String>;
 
@@ -15,7 +15,7 @@ pub trait Tool: Sync + Send {
         let function = FunctionObjectArgs::default()
             .name(self.name())
             .description(self.description())
-            .parameters(self.parameter())
+            .parameters(self.parameters())
             .build()
             .map_err(|e| {
                 anyhow::anyhow!("Failed to build tool definition for {}: {}", self.name(), e)
