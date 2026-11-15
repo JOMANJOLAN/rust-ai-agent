@@ -1,4 +1,7 @@
-use crate::tools::{mcp::client::McpClient, tool::Tool};
+use crate::{
+    agent::ExecutionContext,
+    tools::{mcp::client::McpClient, tool::Tool},
+};
 use rmcp::model::Tool as RmcpTool;
 use serde_json::Value;
 use std::sync::Arc;
@@ -45,7 +48,11 @@ impl Tool for McpTool {
         self.parameters.clone()
     }
 
-    async fn execute(&self, args_json: &str) -> anyhow::Result<String> {
+    async fn execute(
+        &self,
+        args_json: &str,
+        _context: &ExecutionContext,
+    ) -> anyhow::Result<String> {
         // 大模型给的参数是 JSON 字符串，先解析成 Value，
         // 再转发给 McpClient::call_tool —— 之后的事情
         // （发给 MCP Server，Server 再转发给 expense-tracker-api）

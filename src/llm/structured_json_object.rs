@@ -54,7 +54,8 @@ fn system_prompt() -> &'static str {
         let schema_str = serde_json::to_string_pretty(&schema).unwrap();
 
         format!(
-            r#"You are a planning assistant. Analyze the user's request and respond with a JSON object.
+            r#"
+You are a planning assistant. Analyze the user's request and respond with a JSON object.
 
 The output must be valid JSON that strictly confirms to this JSON schema:
 
@@ -66,6 +67,8 @@ Rules:
 - `difficulty` must be exactly one of: "Easy", "Medium", "Hard"
 - `steps` must be a non-empty array
 - Respond with JSON only
-"#, schema_str)
+"#,
+            schema_str
+        )
     })
 }

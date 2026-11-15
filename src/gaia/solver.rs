@@ -1,9 +1,11 @@
-use crate::gaia::models::GaiaOutput;
+use crate::{agent::Agent, gaia::models::GaiaOutput, tools::ToolBox};
 use async_openai::types::chat::{
     ChatCompletionRequestSystemMessageArgs, ChatCompletionRequestUserMessageArgs,
-    CreateChatCompletionRequestArgs, FinishReason, ResponseFormat, ResponseFormatJsonSchema,
+    CreateChatCompletionRequest, CreateChatCompletionRequestArgs, FinishReason, ResponseFormat,
+    ResponseFormatJsonSchema,
 };
 use backon::{BackoffBuilder, Retryable};
+use std::sync::Arc;
 
 pub const GAIA_PROMPT: &'static str = r#"
 You are a general AI assistant. I will ask you a question.
@@ -16,18 +18,43 @@ If you are asked for a string, don't use articles, neither abbreviations (e.g., 
 If you are asked for a comma-separated list, apply the above rules depending on whether the element is a number or a string.
 "#;
 
-pub async fn solve_problem_with_retry(
+/// 把 GaiaOutput 的 JSON Schema 与规则拼成 system prompt<br/>
+/// OnceLock 只算一次
+fn gaia_output_schema_prompt() -> &'static str {
+    use std::sync::OnceLock;
+
+    static PROMPT: OnceLock<String> = OnceLock::new();
+
+    PROMPT.get_or_init(|| {
+        let schema = schemars::schema_for!(GaiaOutput);
+        let schema_str = serde_json::to_string_pretty(&schema).unwrap();
+
+        format!(
+            r#"
+You are a problem-solving assistant. Analyze the user's request and respond with a JSON object.
+
+The output must be valid JSON that strictly conforms to this JSON schema:
+
+{}
+
+Rules:
+- Output ONLY the raw JSON object, no markdown fences, no explanation
+- All required fields must be present
+- `is_solvable`: whether the problem can be solved
+- `unsolvable_reason`: reason when not solvable, otherwise an empty string
+- `final_answer`: the final answer when solvable, otherwise an empty string
+- Respond with JSON only
+"#,
+            schema_str
+        )
+    })
+}
+
+fn build_request(
     model: &str,
     system: &str,
     prompt: &str,
-) -> anyhow::Result<GaiaOutput> {
-    let op = || async { solve_problem(model, system, prompt).await };
-
-    op.retry(backon::ExponentialBuilder::new().with_max_times(3).build())
-        .await
-}
-
-async fn solve_problem(model: &str, system: &str, prompt: &str) -> anyhow::Result<GaiaOutput> {
+) -> anyhow::Result<CreateChatCompletionRequest> {
     let schema = schemars::schema_for!(GaiaOutput);
     let schema_json = serde_json::to_value(schema)?;
     let format_setting = ResponseFormat::JsonSchema {
@@ -39,7 +66,6 @@ async fn solve_problem(model: &str, system: &str, prompt: &str) -> anyhow::Resul
         },
     };
 
-    let client = async_openai::Client::new();
     let request = CreateChatCompletionRequestArgs::default()
         .model(model)
         .messages([
@@ -54,6 +80,37 @@ async fn solve_problem(model: &str, system: &str, prompt: &str) -> anyhow::Resul
         ])
         .response_format(format_setting)
         .build()?;
+
+    Ok(request)
+}
+
+fn build_request_json_object(
+    model: &str,
+    system: &str,
+    prompt: &str,
+) -> anyhow::Result<CreateChatCompletionRequest> {
+    let system_content = format!("{}\n\n{}", system, gaia_output_schema_prompt());
+
+    let request = CreateChatCompletionRequestArgs::default()
+        .model(model)
+        .messages([
+            ChatCompletionRequestSystemMessageArgs::default()
+                .content(system_content)
+                .build()?
+                .into(),
+            ChatCompletionRequestUserMessageArgs::default()
+                .content(prompt)
+                .build()?
+                .into(),
+        ])
+        .response_format(ResponseFormat::JsonObject)
+        .build()?;
+
+    Ok(request)
+}
+
+async fn solve_request(request: CreateChatCompletionRequest) -> anyhow::Result<GaiaOutput> {
+    let client = async_openai::Client::new();
 
     let response = client.chat().create(request).await?;
 
@@ -79,4 +136,49 @@ async fn solve_problem(model: &str, system: &str, prompt: &str) -> anyhow::Resul
     let output = serde_json::from_str::<GaiaOutput>(&content)?;
 
     Ok(output)
+}
+
+async fn solve_problem(model: &str, system: &str, prompt: &str) -> anyhow::Result<GaiaOutput> {
+    solve_request(build_request(model, system, prompt)?).await
+}
+
+async fn solve_problem_json_object(
+    model: &str,
+    system: &str,
+    prompt: &str,
+) -> anyhow::Result<GaiaOutput> {
+    solve_request(build_request_json_object(model, system, prompt)?).await
+}
+
+pub async fn solve_problem_with_retry(
+    model: &str,
+    system: &str,
+    prompt: &str,
+) -> anyhow::Result<GaiaOutput> {
+    let op = || async { solve_problem(model, system, prompt).await };
+
+    op.retry(backon::ExponentialBuilder::new().with_max_times(3).build())
+        .await
+}
+
+pub async fn solve_problem_json_object_with_retry(
+    model: &str,
+    system: &str,
+    prompt: &str,
+) -> anyhow::Result<GaiaOutput> {
+    let op = || async { solve_problem_json_object(model, system, prompt).await };
+
+    op.retry(backon::ExponentialBuilder::new().with_max_times(3).build())
+        .await
+}
+
+pub async fn solve_problem_with_tools(
+    model: &str,
+    system: &str,
+    prompt: &str,
+    toolbox: Arc<ToolBox>,
+) -> anyhow::Result<GaiaOutput> {
+    let agent = Agent::new(model, Some(system), toolbox);
+    let result = agent.run_structured(prompt).await?;
+    Ok(result.output)
 }
