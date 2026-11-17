@@ -27,7 +27,13 @@ path = "examples/simple_agent_loop_expense.rs"
 name = "agent_run"
 path = "examples/agent_run.rs"
 
+[[example]]
+name = "search_web"
+path = "examples/search_web.rs"
+
 [dependencies]
+macros = { workspace = true }
+
 anyhow = { workspace = true }
 async-openai = { workspace = true }
 async-stream = { workspace = true }
@@ -41,9 +47,8 @@ rmcp = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+tiktoken-rs = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 uuid = { workspace = true }
-
-macros = { workspace = true }
