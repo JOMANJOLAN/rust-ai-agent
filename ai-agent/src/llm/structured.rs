@@ -1,4 +1,4 @@
-use crate::models::action_plan::ActionPlan;
+use crate::{llm_router::router::client_for, models::action_plan::ActionPlan};
 use async_openai::types::chat::{
     ChatCompletionRequestSystemMessageArgs, ChatCompletionRequestUserMessageArgs,
     CreateChatCompletionRequestArgs, ResponseFormat, ResponseFormatJsonSchema,
@@ -9,7 +9,7 @@ pub async fn chat_completion_structured(
     system: Option<&str>,
     prompt: &str,
 ) -> anyhow::Result<ActionPlan> {
-    let client = async_openai::Client::new();
+    let client = client_for(model)?;
     let mut messages = vec![];
 
     if let Some(system) = system {

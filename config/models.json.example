@@ -1,0 +1,24 @@
+[
+    {
+        "models": [
+            "deepseek-flesh",
+            "deepseek-v4-pro"
+        ],
+        "base_url": "https://api.deepseek.com",
+        "api_key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "extra_body": {
+            "run_structured": {
+                "thinking": {
+                    "type": "disabled"
+                }
+            }
+        }
+    },
+    {
+        "models": [
+            "kimi-k2.7-code-highspeed"
+        ],
+        "base_url": "https://api.moonshot.cn/v1",
+        "api_key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+]

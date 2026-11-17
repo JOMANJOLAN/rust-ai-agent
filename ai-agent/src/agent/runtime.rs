@@ -1,27 +1,34 @@
 use crate::{
     agent::{ContentItem, Event, ExecutionContext, ToolResultStatus},
+    llm_router::router::{client_for, config_for},
     tools::ToolBox,
 };
-use async_openai::{
-    Client,
-    types::chat::{
-        ChatCompletionMessageToolCall, ChatCompletionMessageToolCalls,
-        ChatCompletionRequestAssistantMessageArgs, ChatCompletionRequestMessage,
-        ChatCompletionRequestSystemMessageArgs, ChatCompletionRequestToolMessageArgs,
-        ChatCompletionRequestUserMessageArgs, ChatCompletionTool, ChatCompletionToolChoiceOption,
-        ChatCompletionTools, CreateChatCompletionRequestArgs, FunctionCall, FunctionObjectArgs,
-        ToolChoiceOptions,
-    },
+use async_openai::types::chat::{
+    ChatCompletionMessageToolCall, ChatCompletionMessageToolCalls,
+    ChatCompletionRequestAssistantMessageArgs, ChatCompletionRequestMessage,
+    ChatCompletionRequestSystemMessageArgs, ChatCompletionRequestToolMessageArgs,
+    ChatCompletionRequestUserMessageArgs, ChatCompletionTool, ChatCompletionToolChoiceOption,
+    ChatCompletionTools, CreateChatCompletionRequest, CreateChatCompletionRequestArgs,
+    CreateChatCompletionResponse, FunctionCall, FunctionObjectArgs, ToolChoiceOptions,
 };
 use backon::{ExponentialBuilder, Retryable};
 use schemars::JsonSchema;
-use serde::de::DeserializeOwned;
+use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::sync::Arc;
 
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
+struct CreateChatCompletionRequestByot {
+    #[serde(flatten)]
+    request: CreateChatCompletionRequest,
+
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    yot: Option<Value>,
+}
+
 /// 一次 Agent 执行的结果：最终答案 + 完整的执行轨迹<br/>
 /// 方便事后调试，查看每一步到底发生了什么
+#[derive(Debug)]
 pub struct AgentResult {
     pub output: String,
     pub context: ExecutionContext,
@@ -72,7 +79,7 @@ impl Agent {
             }],
         ));
 
-        let client = Client::new();
+        let client = client_for(&self.model)?;
 
         let tool_definitions = self
             .toolbox
@@ -107,7 +114,23 @@ impl Agent {
                 .max_tokens(4096_u32)
                 .build()?;
 
-            let client_chat_create = || async { client.chat().create(request.clone()).await };
+            let yot = config_for(&self.model)?
+                .extra_body
+                .as_ref()
+                .and_then(|body| body.get("Agent::run"));
+
+            let client_chat_create = || async {
+                client
+                    .chat()
+                    .create_byot::<_, CreateChatCompletionResponse>(
+                        CreateChatCompletionRequestByot {
+                            request: request.clone(),
+                            yot: yot.cloned(),
+                        },
+                    )
+                    .await
+            };
+
             let response = client_chat_create
                 .retry(ExponentialBuilder::default().with_max_times(3))
                 .await?;
@@ -173,7 +196,7 @@ impl Agent {
             }],
         ));
 
-        let client = Client::new();
+        let client = client_for(&self.model)?;
 
         let mut tool_definitions = self
             .toolbox
@@ -212,7 +235,23 @@ impl Agent {
                 .max_tokens(4096_u32)
                 .build()?;
 
-            let client_chat_create = || async { client.chat().create(request.clone()).await };
+            let yot = config_for(&self.model)?
+                .extra_body
+                .as_ref()
+                .and_then(|body| body.get("Agent::run_structured"));
+
+            let client_chat_create = || async {
+                client
+                    .chat()
+                    .create_byot::<_, CreateChatCompletionResponse>(
+                        CreateChatCompletionRequestByot {
+                            request: request.clone(),
+                            yot: yot.cloned(),
+                        },
+                    )
+                    .await
+            };
+
             let response = client_chat_create
                 .retry(ExponentialBuilder::default().with_max_times(3))
                 .await?;

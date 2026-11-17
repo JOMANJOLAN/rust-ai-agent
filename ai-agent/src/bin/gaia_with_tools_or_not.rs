@@ -1,11 +1,11 @@
 use ai_agent::{
-    constant::DEEPSEEK_FLASH,
     gaia::{
         dataset::load_gaia_level1,
         evaluator::{evaluate_gaia_single_json_object, evaluate_gaia_single_with_tools},
         models::GaiaEvalResult,
     },
     llm::semaphore::get_semaphore,
+    llm_router::constant::DEEPSEEK_FLASH,
     tools::build_toolbox,
 };
 use std::{collections::HashMap, sync::Arc};

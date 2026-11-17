@@ -1,4 +1,4 @@
-use ai_agent::{constant, llm};
+use ai_agent::{llm, llm_router::constant::KIMI_K2_7_CODE_HIGHSPEED};
 use tracing::Level;
 use tracing_subscriber::FmtSubscriber;
 
@@ -18,7 +18,7 @@ async fn main() -> anyhow::Result<()> {
 
     let prompt = "真空光速下贴地表绕赤道一圈需要多久，精确到5位数字";
     let plan = llm::structured_json_object::chat_completion_structured_json_object(
-        constant::KIMI_K2_7_CODE_HIGHSPEED,
+        KIMI_K2_7_CODE_HIGHSPEED,
         prompt,
     )
     .await?;

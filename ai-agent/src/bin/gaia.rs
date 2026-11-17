@@ -1,7 +1,7 @@
 use ai_agent::{
-    constant::KIMI_K2_7_CODE_HIGHSPEED,
     gaia::{dataset::load_gaia_level1, evaluator::evaluate_gaia_single, models::GaiaEvalResult},
     llm::semaphore::get_semaphore,
+    llm_router::constant::KIMI_K2_7_CODE_HIGHSPEED,
 };
 use std::collections::HashMap;
 use tokio::task::JoinSet;

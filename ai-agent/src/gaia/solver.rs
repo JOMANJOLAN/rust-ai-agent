@@ -1,4 +1,6 @@
-use crate::{agent::Agent, gaia::models::GaiaOutput, tools::ToolBox};
+use crate::{
+    agent::Agent, gaia::models::GaiaOutput, llm_router::router::client_for, tools::ToolBox,
+};
 use async_openai::types::chat::{
     ChatCompletionRequestSystemMessageArgs, ChatCompletionRequestUserMessageArgs,
     CreateChatCompletionRequest, CreateChatCompletionRequestArgs, FinishReason, ResponseFormat,
@@ -110,7 +112,7 @@ fn build_request_json_object(
 }
 
 async fn solve_request(request: CreateChatCompletionRequest) -> anyhow::Result<GaiaOutput> {
-    let client = async_openai::Client::new();
+    let client = client_for(&request.model)?;
 
     let response = client.chat().create(request).await?;
 

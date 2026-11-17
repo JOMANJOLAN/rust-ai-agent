@@ -1,6 +1,6 @@
 use ai_agent::{
-    constant::KIMI_K2_7_CODE_HIGHSPEED,
     llm::{semaphore::get_semaphore, stream::chat_completion_stream_with_retry},
+    llm_router::constant::KIMI_K2_7_CODE_HIGHSPEED,
 };
 use std::env;
 use tokio::task::JoinSet;
