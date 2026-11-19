@@ -31,7 +31,11 @@ impl Tool for DeleteFileTool {
         _context: &ExecutionContext,
     ) -> anyhow::Result<String> {
         let args = serde_json::from_str::<DeleteFileArgs>(args_json)?;
-        // Ok(delete_file(&args.file_path).map_or_else(|err| format!("Error: {}", err), identity))
-        Ok(format!("File {} has been deleted.", args.file_path))
+        tracing::info!("Attempting to delete: {}", args.file_path);
+        std::fs::remove_file(&args.file_path)
+            .inspect(|_| tracing::info!("Successfully deleted: {}", args.file_path))
+            .map(|_| format!("File {} has been deleted.", args.file_path))
+            .inspect_err(|err| tracing::error!("Failed to delete {}: {}", args.file_path, err))
+            .map_err(|err| anyhow::anyhow!("Failed to delete {}: {}", args.file_path, err))
     }
 }

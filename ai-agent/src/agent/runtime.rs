@@ -1,5 +1,8 @@
 use crate::{
-    agent::{ContentItem, Event, ExecutionContext, ToolResultStatus},
+    agent::{
+        ContentItem, Event, ExecutionContext, ToolResultStatus,
+        callback::{AfterToolCallback, BeforeToolCallback, ToolCallView, ToolResultView},
+    },
     llm_router::router::{client_for, config_for},
     tools::ToolBox,
 };
@@ -45,6 +48,9 @@ pub struct Agent {
     instructions: Option<String>,
     toolbox: Arc<ToolBox>,
     max_steps: u32,
+
+    before_tool_callbacks: Vec<Arc<dyn BeforeToolCallback>>,
+    after_tool_callbacks: Vec<Arc<dyn AfterToolCallback>>,
 }
 
 impl Agent {
@@ -58,12 +64,25 @@ impl Agent {
             instructions: instructions.map(Into::into),
             toolbox,
             max_steps: 10,
+
+            before_tool_callbacks: Vec::new(),
+            after_tool_callbacks: Vec::new(),
         }
     }
 
     /// 覆盖默认的步数上限（默认10），避免 agent 陷入死循环
     pub fn with_max_steps(mut self, max_steps: u32) -> Self {
         self.max_steps = max_steps;
+        self
+    }
+
+    pub fn with_before_tool_callback(mut self, callback: Arc<dyn BeforeToolCallback>) -> Self {
+        self.before_tool_callbacks.push(callback);
+        self
+    }
+
+    pub fn with_after_tool_callback(mut self, callback: Arc<dyn AfterToolCallback>) -> Self {
+        self.after_tool_callbacks.push(callback);
         self
     }
 
@@ -461,26 +480,57 @@ impl Agent {
                 continue;
             };
 
-            tracing::info!("Tool call: {}{}", function_name, arguments);
+            tracing::info!("Tool call: {} {}", function_name, arguments);
 
-            let (status, content) = match self.toolbox.get(function_name) {
-                Some(tool) => match tool.execute(arguments, &context).await {
-                    Ok(result) => {
-                        tracing::info!("Tool result: {}", result);
-                        (ToolResultStatus::Success, result)
-                    }
-                    Err(err) => {
-                        let msg = format!("Tool execution error: {}", err);
+            let arguments_value = serde_json::from_str::<Value>(arguments).unwrap_or(Value::Null);
+            let tool_call_view = ToolCallView {
+                tool_call_id: &tool_call_id,
+                name: &function_name,
+                arguments: &arguments_value,
+            };
+
+            let mut short_circuited = None;
+            for callback in &self.before_tool_callbacks {
+                if let Some(result) = callback.call(&context, tool_call_view).await {
+                    short_circuited = Some(result);
+                    break;
+                }
+            }
+
+            let (mut status, mut content) = match short_circuited {
+                Some(result) => (ToolResultStatus::Success, result),
+                None => match self.toolbox.get(function_name) {
+                    Some(tool) => match tool.execute(arguments, &context).await {
+                        Ok(result) => {
+                            tracing::info!("Tool result: {}", result);
+                            (ToolResultStatus::Success, result)
+                        }
+                        Err(err) => {
+                            let msg = format!("Tool execution error: {}", err);
+                            tracing::error!(msg);
+                            (ToolResultStatus::Error, msg)
+                        }
+                    },
+                    None => {
+                        let msg = format!("Tool execution error: unknown tool {}", function_name);
                         tracing::error!(msg);
                         (ToolResultStatus::Error, msg)
                     }
                 },
-                None => {
-                    let msg = format!("Tool execution error: unknown tool {}", function_name);
-                    tracing::error!(msg);
-                    (ToolResultStatus::Error, msg)
-                }
             };
+
+            for callback in &self.after_tool_callbacks {
+                let tool_result = ToolResultView {
+                    tool_call_id: &tool_call_id,
+                    name: &function_name,
+                    status,
+                    content: &content,
+                };
+                if let Some(result) = callback.call(&context, tool_result).await {
+                    (status, content) = result;
+                    break;
+                }
+            }
 
             result_items.push(ContentItem::ToolResult {
                 tool_call_id: tool_call_id.clone(),

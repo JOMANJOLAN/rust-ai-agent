@@ -35,6 +35,14 @@ path = "examples/search_web.rs"
 name = "file_explorer"
 path = "examples/file_explorer.rs"
 
+[[example]]
+name = "file_explorer_with_delete"
+path = "examples/file_explorer_with_delete.rs"
+
+[[example]]
+name = "web_search_compression"
+path = "examples/web_search_compression.rs"
+
 [dependencies]
 macros = { workspace = true }
 
