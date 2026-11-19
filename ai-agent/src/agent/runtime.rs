@@ -2,6 +2,7 @@ use crate::{
     agent::{
         ContentItem, Event, ExecutionContext, ToolResultStatus,
         callback::{AfterToolCallback, BeforeToolCallback, ToolCallView, ToolResultView},
+        llm_request::{BeforeLlmCallback, LlmRequest},
     },
     llm_router::router::{client_for, config_for},
     tools::ToolBox,
@@ -51,6 +52,8 @@ pub struct Agent {
 
     before_tool_callbacks: Vec<Arc<dyn BeforeToolCallback>>,
     after_tool_callbacks: Vec<Arc<dyn AfterToolCallback>>,
+
+    before_llm_callbacks: Vec<Arc<dyn BeforeLlmCallback>>,
 }
 
 impl Agent {
@@ -67,6 +70,8 @@ impl Agent {
 
             before_tool_callbacks: Vec::new(),
             after_tool_callbacks: Vec::new(),
+
+            before_llm_callbacks: Vec::new(),
         }
     }
 
@@ -124,7 +129,8 @@ impl Agent {
                 );
             }
 
-            let messages = self.build_messages(&context)?;
+            let llm_request = self.prepare_llm_request(&mut context).await;
+            let messages = self.build_messages(&llm_request)?;
 
             let request = CreateChatCompletionRequestArgs::default()
                 .model(self.model.clone())
@@ -242,7 +248,8 @@ impl Agent {
                 );
             }
 
-            let messages = self.build_messages(&context)?;
+            let llm_request = self.prepare_llm_request(&mut context).await;
+            let messages = self.build_messages(&llm_request)?;
 
             let request = CreateChatCompletionRequestArgs::default()
                 .model(self.model.clone())
@@ -340,7 +347,7 @@ impl Agent {
     /// 以后要做上下文裁剪 / 摘要，只需要改这一个函数，不用动别的地方
     fn build_messages(
         &self,
-        context: &ExecutionContext,
+        request: &LlmRequest,
     ) -> anyhow::Result<Vec<ChatCompletionRequestMessage>> {
         let mut messages = Vec::new();
 
@@ -353,72 +360,97 @@ impl Agent {
             );
         }
 
-        for event in &context.events {
-            for item in &event.content {
-                match item {
-                    ContentItem::Message { role, content } => {
-                        let message = if role == "user" {
-                            ChatCompletionRequestUserMessageArgs::default()
-                                .content(content.as_str())
-                                .build()?
-                                .into()
-                        } else {
-                            ChatCompletionRequestAssistantMessageArgs::default()
-                                .content(content.as_str())
-                                .build()?
-                                .into()
-                        };
+        for extra_instruction in &request.instructions {
+            messages.push(
+                ChatCompletionRequestSystemMessageArgs::default()
+                    .content(extra_instruction.as_str())
+                    .build()?
+                    .into(),
+            );
+        }
 
-                        messages.push(message);
-                    }
-                    ContentItem::ToolCall {
-                        tool_call_id,
-                        name,
-                        arguments,
-                    } => {
-                        let tool_call = ChatCompletionMessageToolCalls::Function(
-                            ChatCompletionMessageToolCall {
-                                id: tool_call_id.clone(),
-                                function: FunctionCall {
-                                    name: name.clone(),
-                                    arguments: arguments.to_string(),
-                                },
-                            },
-                        );
-
-                        // 同一轮可能请求多个工具调用
-                        // 这些 ToolCall 要合并进同一条 assistant 消息里
-                        // 否则 API 会认为这是好几条不同的助手消息
-                        if let Some(ChatCompletionRequestMessage::Assistant(last)) =
-                            messages.last_mut()
-                        {
-                            last.tool_calls.get_or_insert_with(Vec::new).push(tool_call);
-                        } else {
-                            messages.push(
-                                ChatCompletionRequestAssistantMessageArgs::default()
-                                    .tool_calls(vec![tool_call])
-                                    .build()?
-                                    .into(),
-                            );
-                        }
-                    }
-                    ContentItem::ToolResult {
-                        tool_call_id,
-                        content,
-                        ..
-                    } => {
-                        let message = ChatCompletionRequestToolMessageArgs::default()
-                            .tool_call_id(tool_call_id.as_str())
+        for content in &request.contents {
+            match content {
+                ContentItem::Message { role, content } => {
+                    let message = if role == "user" {
+                        ChatCompletionRequestUserMessageArgs::default()
                             .content(content.as_str())
                             .build()?
-                            .into();
-                        messages.push(message);
+                            .into()
+                    } else {
+                        ChatCompletionRequestAssistantMessageArgs::default()
+                            .content(content.as_str())
+                            .build()?
+                            .into()
+                    };
+
+                    messages.push(message);
+                }
+                ContentItem::ToolCall {
+                    tool_call_id,
+                    name,
+                    arguments,
+                } => {
+                    let tool_call =
+                        ChatCompletionMessageToolCalls::Function(ChatCompletionMessageToolCall {
+                            id: tool_call_id.clone(),
+                            function: FunctionCall {
+                                name: name.clone(),
+                                arguments: arguments.to_string(),
+                            },
+                        });
+
+                    // 同一轮可能请求多个工具调用
+                    // 这些 ToolCall 要合并进同一条 assistant 消息里
+                    // 否则 API 会认为这是好几条不同的助手消息
+                    if let Some(ChatCompletionRequestMessage::Assistant(last)) = messages.last_mut()
+                    {
+                        last.tool_calls.get_or_insert_with(Vec::new).push(tool_call);
+                    } else {
+                        messages.push(
+                            ChatCompletionRequestAssistantMessageArgs::default()
+                                .tool_calls(vec![tool_call])
+                                .build()?
+                                .into(),
+                        );
                     }
+                }
+                ContentItem::ToolResult {
+                    tool_call_id,
+                    content,
+                    ..
+                } => {
+                    let message = ChatCompletionRequestToolMessageArgs::default()
+                        .tool_call_id(tool_call_id.as_str())
+                        .content(content.as_str())
+                        .build()?
+                        .into();
+                    messages.push(message);
                 }
             }
         }
 
         Ok(messages)
+    }
+
+    async fn prepare_llm_request(&self, context: &mut ExecutionContext) -> LlmRequest {
+        let contents = context
+            .events
+            .iter()
+            .flat_map(|event| &event.content)
+            .cloned()
+            .collect::<Vec<_>>();
+
+        let mut request = LlmRequest {
+            instructions: Vec::new(),
+            contents,
+        };
+
+        for callback in &self.before_llm_callbacks {
+            callback.call(context, &mut request).await;
+        }
+
+        request
     }
 
     /// 把模型这一轮请求调用的工具，记成一个 "agent" 作者的 Event
