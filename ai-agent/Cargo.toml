@@ -31,6 +31,10 @@ path = "examples/agent_run.rs"
 name = "search_web"
 path = "examples/search_web.rs"
 
+[[example]]
+name = "file_explorer"
+path = "examples/file_explorer.rs"
+
 [dependencies]
 macros = { workspace = true }
 
@@ -39,7 +43,9 @@ async-openai = { workspace = true }
 async-stream = { workspace = true }
 async-trait = { workspace = true }
 backon = { workspace = true }
+base64 = { workspace = true }
 chrono = { workspace = true }
+csv = { workspace = true }
 dotenvy = { workspace = true }
 futures = { workspace = true }
 reqwest = { workspace = true }
@@ -52,3 +58,4 @@ tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 uuid = { workspace = true }
+zip = { workspace = true }

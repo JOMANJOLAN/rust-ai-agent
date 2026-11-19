@@ -1,5 +1,10 @@
 use crate::tools::{
     calculator::implement::CalculatorTool,
+    file_delete::implement::DeleteFileTool,
+    file_read::implement::ReadFileTool,
+    file_unzip::implement::UnzipFileTool,
+    files_list::implement::ListFilesTool,
+    image_analyze::implement::AnalyzeImageTool,
     mcp::{client::McpClient, tool::McpTool},
     tool::Tool,
     web_search::implement::WebSearchTool,
@@ -21,13 +26,33 @@ pub async fn build_toolbox() -> anyhow::Result<ToolBox> {
 
     tools.extend(iter);
 
-    Ok(tools
+    Ok(into_toolbox(tools))
+}
+
+pub fn build_file_explorer_toolbox(vision_model: &str) -> ToolBox {
+    let tools: Vec<Box<dyn Tool>> = vec![
+        Box::new(UnzipFileTool),
+        Box::new(ListFilesTool),
+        Box::new(ReadFileTool),
+        Box::new(DeleteFileTool),
+        Box::new(AnalyzeImageTool::new(vision_model)),
+    ];
+    into_toolbox(tools)
+}
+
+fn into_toolbox(tools: Vec<Box<dyn Tool>>) -> ToolBox {
+    tools
         .into_iter()
         .map(|tool| (tool.name().into(), tool))
-        .collect())
+        .collect()
 }
 
 pub mod calculator;
+pub mod file_delete;
+pub mod file_read;
+pub mod file_unzip;
+pub mod files_list;
+pub mod image_analyze;
 pub mod mcp;
 pub mod tool;
 pub mod web_search;
