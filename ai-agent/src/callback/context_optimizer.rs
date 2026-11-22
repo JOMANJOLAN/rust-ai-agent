@@ -1,5 +1,91 @@
-use crate::agent::{ContentItem, llm_request::LlmRequest};
+use crate::agent::{
+    ContentItem, ExecutionContext,
+    llm_request::{BeforeLlmCallback, LlmRequest},
+};
 use std::collections::HashSet;
+
+// sub mod
+use compaction::Compaction;
+use summarization::Summarization;
+
+pub struct ContextOptimizer {
+    pub model: String,
+    pub token_threshold: usize,
+
+    pub enable_compaction: bool,
+    pub compation_keep_recent: usize,
+
+    pub enable_summarization: bool,
+    pub summarization_keep_recent: usize,
+}
+
+impl ContextOptimizer {
+    pub fn new(model: impl Into<String>) -> Self {
+        Self {
+            model: model.into(),
+            token_threshold: 20_000,
+            enable_compaction: true,
+            compation_keep_recent: 4,
+            enable_summarization: true,
+            summarization_keep_recent: 5,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl BeforeLlmCallback for ContextOptimizer {
+    async fn call(&self, context: &mut ExecutionContext, request: &mut LlmRequest) {
+        let before = count_tokens(&self.model, request);
+
+        if before < self.token_threshold {
+            return;
+        }
+
+        tracing::info!(
+            "ContextOptimizer: {} tokens >= threshold {}, optimizing...",
+            before,
+            self.token_threshold
+        );
+
+        if self.enable_compaction {
+            Compaction {
+                keep_recent: self.compation_keep_recent,
+            }
+            .apply(request);
+            let after = count_tokens(&self.model, request);
+            tracing::info!(
+                "ContextOptimizer: compaction brought it to {} tokens.",
+                after
+            );
+            if after < self.token_threshold {
+                return;
+            }
+        }
+
+        if self.enable_summarization {
+            match (Summarization {
+                model: self.model.clone(),
+                keep_recent: self.summarization_keep_recent,
+            })
+            .apply(context, request)
+            .await
+            {
+                Ok(()) => {
+                    let after = count_tokens(&self.model, request);
+                    tracing::info!(
+                        "ContextOptimizer: summarization brought it to {} tokens.",
+                        after
+                    );
+
+                    if after < self.token_threshold {
+                        return;
+                    }
+                }
+                Err(err) => tracing::warn!("Summarization skipped: {}", err),
+            }
+        }
+    }
+}
 
 pub fn count_tokens(_model: &str, request: &LlmRequest) -> usize {
     // byte pair encoding

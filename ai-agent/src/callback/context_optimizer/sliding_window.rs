@@ -16,14 +16,23 @@ pub struct SlidingWindow {
 impl BeforeLlmCallback for SlidingWindow {
     // 优化依然没有完成，但是先按下不表
     async fn call(&self, _context: &mut ExecutionContext, request: &mut LlmRequest) {
+        let before = count_tokens(&self.model, request);
+
         // 防御性编程，防止少量 contents 触发滑动
         if request.contents.len() < self.window_size {
             return;
         }
 
-        if count_tokens(&self.model, request) < self.token_threshold {
+        if before < self.token_threshold {
             return;
         }
+
+        tracing::info!(
+            "SlidingWindow: {} tokens >= threshold {}, trimming to last {} items...",
+            before,
+            self.token_threshold,
+            self.window_size
+        );
 
         // 保留用户的提问
         let user_idx = request
@@ -46,5 +55,12 @@ impl BeforeLlmCallback for SlidingWindow {
 
         // preserved.extend_from_slice(remaining);
         request.contents.drain(user_idx + 1..start);
+
+        let after = count_tokens(&self.model, request);
+        tracing::info!(
+            "SlidingWindow: after trim, {} tokens ({} items kept).",
+            after,
+            request.contents.len()
+        );
     }
 }

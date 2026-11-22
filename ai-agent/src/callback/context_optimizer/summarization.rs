@@ -20,8 +20,8 @@ const PROMPT: &str = concat!(
 );
 
 pub struct Summarization {
-    model: String,
-    keep_recent: usize,
+    pub model: String,
+    pub keep_recent: usize,
 }
 
 impl Summarization {
