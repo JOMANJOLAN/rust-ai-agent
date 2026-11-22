@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 use crate::{
     agent::{
         ContentItem, ExecutionContext,
@@ -7,6 +5,7 @@ use crate::{
     },
     callback::context_optimizer::count_tokens,
 };
+use std::collections::HashSet;
 
 pub struct SlidingWindow {
     pub model: String,

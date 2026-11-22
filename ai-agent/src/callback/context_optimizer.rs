@@ -28,4 +28,5 @@ pub fn count_tokens(_model: &str, request: &LlmRequest) -> usize {
     total
 }
 
+pub mod compaction;
 pub mod sliding_window;
