@@ -3,9 +3,8 @@ use crate::{
         ContentItem, ExecutionContext,
         llm_request::{BeforeLlmCallback, LlmRequest},
     },
-    callback::context_optimizer::count_tokens,
+    callback::context_optimizer::{count_tokens, find_safe_start},
 };
-use std::collections::HashSet;
 
 pub struct SlidingWindow {
     pub model: String,
@@ -48,40 +47,4 @@ impl BeforeLlmCallback for SlidingWindow {
         // preserved.extend_from_slice(remaining);
         request.contents.drain(user_idx + 1..start);
     }
-}
-
-fn find_safe_start(contents: &[ContentItem], mut start: usize) -> usize {
-    loop {
-        let call_ids = contents[start..]
-            .iter()
-            .flat_map(|item| match item {
-                ContentItem::ToolCall { tool_call_id, .. } => Some(tool_call_id.as_str()),
-                _ => None,
-            })
-            .collect::<HashSet<_>>();
-
-        let missing_call_ids = contents[start..]
-            .iter()
-            .flat_map(|item| match item {
-                ContentItem::ToolResult { tool_call_id, .. }
-                    if !call_ids.contains(tool_call_id.as_str()) =>
-                {
-                    Some(tool_call_id.as_str())
-                }
-                _ => None,
-            })
-            .collect::<HashSet<_>>();
-
-        if missing_call_ids.is_empty() {
-            break;
-        }
-
-        let Some(index) = contents[..start].iter().position(|item| matches!(item, ContentItem::ToolCall { tool_call_id, .. } if missing_call_ids.contains(tool_call_id.as_str()))) else {
-            break;
-        };
-
-        start = index;
-    }
-
-    start
 }
