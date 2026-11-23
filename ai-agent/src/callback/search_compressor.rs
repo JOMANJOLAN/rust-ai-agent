@@ -39,7 +39,7 @@ impl AfterToolCallback for SearchCompressorCallback {
             chunks.len()
         );
 
-        match vector_search(query, &chunks, TOP_K).await {
+        match vector_search(&query, &chunks, TOP_K).await {
             Ok(hits) => {
                 let compressed = hits
                     .iter()
@@ -64,7 +64,7 @@ impl AfterToolCallback for SearchCompressorCallback {
 
 fn extract_query<'a>(context: &'a ExecutionContext, tool_call_id: &'a str) -> Option<&'a str> {
     context
-        .events
+        .events()
         .iter()
         .flat_map(|event| &event.content)
         .find_map(|item| match item {

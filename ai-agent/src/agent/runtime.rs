@@ -5,6 +5,7 @@ use crate::{
         llm_request::{BeforeLlmCallback, LlmRequest},
     },
     llm_router::router::{client_for, config_for},
+    session::manager::{InMemorySessionManager, SessoinManager},
     tools::ToolBox,
 };
 use async_openai::types::chat::{
@@ -54,6 +55,8 @@ pub struct Agent {
     after_tool_callbacks: Vec<Arc<dyn AfterToolCallback>>,
 
     before_llm_callbacks: Vec<Arc<dyn BeforeLlmCallback>>,
+
+    session_manager: Box<dyn SessoinManager>,
 }
 
 impl Agent {
@@ -72,6 +75,8 @@ impl Agent {
             after_tool_callbacks: Vec::new(),
 
             before_llm_callbacks: Vec::new(),
+
+            session_manager: Box::new(InMemorySessionManager::new()),
         }
     }
 
@@ -96,8 +101,14 @@ impl Agent {
         self
     }
 
-    pub async fn run(&self, user_input: &str) -> anyhow::Result<AgentResult> {
-        let mut context = ExecutionContext::new();
+    pub fn with_session_manager(mut self, session_manager: impl SessoinManager + 'static) -> Self {
+        self.session_manager = Box::new(session_manager);
+        self
+    }
+
+    async fn run_core(&self, user_input: &str, session_id: &str) -> anyhow::Result<AgentResult> {
+        let session = self.session_manager.get_or_create(session_id, None).await?;
+        let mut context = ExecutionContext::new(session);
 
         context.add_event(Event::new(
             context.execution_id.clone(),
@@ -198,6 +209,8 @@ impl Agent {
                 ));
                 context.final_result = Some(content.clone());
 
+                self.session_manager.save(context.session.clone()).await?;
+
                 return Ok(AgentResult {
                     output: content,
                     context,
@@ -208,14 +221,28 @@ impl Agent {
         }
     }
 
-    pub async fn run_structured<T>(
+    pub async fn run(&self, user_input: &str, session_id: &str) -> anyhow::Result<AgentResult> {
+        match self.run_core(user_input, session_id).await {
+            Ok(result) => {
+                self.session_manager
+                    .save(result.context.session.clone())
+                    .await?;
+                Ok(result)
+            }
+            Err(err) => Err(err),
+        }
+    }
+
+    async fn run_structured_core<T>(
         &self,
         user_input: &str,
+        session_id: &str,
     ) -> anyhow::Result<StructuredAgentResult<T>>
     where
         T: JsonSchema + DeserializeOwned,
     {
-        let mut context = ExecutionContext::new();
+        let session = self.session_manager.get_or_create(session_id, None).await?;
+        let mut context = ExecutionContext::new(session);
 
         context.add_event(Event::new(
             context.execution_id.clone(),
@@ -348,6 +375,25 @@ impl Agent {
         }
     }
 
+    pub async fn run_structured<T>(
+        &self,
+        user_input: &str,
+        session_id: &str,
+    ) -> anyhow::Result<StructuredAgentResult<T>>
+    where
+        T: JsonSchema + DeserializeOwned,
+    {
+        match self.run_structured_core::<T>(user_input, session_id).await {
+            Ok(result) => {
+                self.session_manager
+                    .save(result.context.session.clone())
+                    .await?;
+                Ok(result)
+            }
+            Err(err) => Err(err),
+        }
+    }
+
     /// 把 ExecutionContext 里的完整历史，翻译成这一轮要发给模型的消息列表<br/>
     /// 以后要做上下文裁剪 / 摘要，只需要改这一个函数，不用动别的地方
     fn build_messages(
@@ -440,7 +486,7 @@ impl Agent {
 
     async fn prepare_llm_request(&self, context: &mut ExecutionContext) -> LlmRequest {
         let contents = context
-            .events
+            .events()
             .iter()
             .flat_map(|event| &event.content)
             .cloned()

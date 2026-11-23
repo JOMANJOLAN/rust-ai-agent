@@ -5,4 +5,5 @@ pub mod knowledge_base;
 pub mod llm;
 pub mod llm_router;
 pub mod models;
+pub mod session;
 pub mod tools;

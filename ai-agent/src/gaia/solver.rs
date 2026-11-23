@@ -8,6 +8,7 @@ use async_openai::types::chat::{
 };
 use backon::{BackoffBuilder, Retryable};
 use std::sync::Arc;
+use uuid::Uuid;
 
 pub const GAIA_PROMPT: &'static str = r#"
 You are a general AI assistant. I will ask you a question.
@@ -181,6 +182,8 @@ pub async fn solve_problem_with_tools(
     toolbox: Arc<ToolBox>,
 ) -> anyhow::Result<GaiaOutput> {
     let agent = Agent::new(model, Some(system), toolbox);
-    let result = agent.run_structured(prompt).await?;
+    let result = agent
+        .run_structured(prompt, &Uuid::new_v4().to_string())
+        .await?;
     Ok(result.output)
 }

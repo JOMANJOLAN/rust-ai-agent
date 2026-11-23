@@ -3,6 +3,7 @@ use chrono::Local;
 use std::sync::Arc;
 use tracing::Level;
 use tracing_subscriber::FmtSubscriber;
+use uuid::Uuid;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -55,6 +56,7 @@ async fn main() -> anyhow::Result<()> {
 
 所有价格和消费数据必须来自工具，不要自己猜测数据。
 ",
+            &Uuid::new_v4().to_string(),
         )
         .await?;
 
@@ -66,7 +68,7 @@ context.events.len(): {}
 context.execution_id: {}
 ",
         result.context.current_step,
-        result.context.events.len(),
+        result.context.events().len(),
         result.context.execution_id
     );
 

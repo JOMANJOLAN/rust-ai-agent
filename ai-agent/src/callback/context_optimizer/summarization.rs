@@ -43,7 +43,7 @@ impl Summarization {
         };
 
         let last_summary_idx = context
-            .state
+            .state_mut()
             .get("last_summary_idx")
             .and_then(Value::as_u64)
             .map(|v| v as usize)
@@ -58,7 +58,7 @@ impl Summarization {
         let new_summary_chunk = self.generate_summary(&history_text).await?;
 
         let mut context_summary = context
-            .state
+            .state_mut()
             .get("context_summary")
             .and_then(Value::as_str)
             .map(str::to_string)
@@ -71,12 +71,12 @@ impl Summarization {
         ));
         request.contents.drain(user_idx + 1..summary_end);
 
-        context.state.insert(
+        context.state_mut().insert(
             "last_summary_idx".into(),
             Value::from((summary_end - 1) as u64),
         );
         context
-            .state
+            .state_mut()
             .insert("context_summary".into(), Value::String(context_summary));
 
         Ok(())

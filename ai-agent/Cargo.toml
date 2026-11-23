@@ -47,6 +47,10 @@ path = "examples/web_search_compression.rs"
 name = "context_optimizer"
 path = "examples/context_optimizer.rs"
 
+[[example]]
+name = "multi_turn"
+path = "examples/multi_turn.rs"
+
 [dependencies]
 macros = { workspace = true }
 

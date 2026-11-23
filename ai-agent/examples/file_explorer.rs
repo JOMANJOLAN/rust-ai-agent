@@ -4,6 +4,7 @@ use ai_agent::{
 use std::sync::Arc;
 use tracing::Level;
 use tracing_subscriber::FmtSubscriber;
+use uuid::Uuid;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -29,13 +30,13 @@ async fn main() -> anyhow::Result<()> {
     );
 
     let agent = Agent::new(DEEPSEEK_FLASH, Some(instructions), toolbox);
-    let result = agent.run(user_input).await?;
+    let result = agent.run(user_input, &Uuid::new_v4().to_string()).await?;
 
     println!("Answer: {}", result.output);
     println!(
         "steps: {}, events.len(): {}",
         result.context.current_step,
-        result.context.events.len()
+        result.context.events().len()
     );
 
     Ok(())

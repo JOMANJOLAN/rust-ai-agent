@@ -1,4 +1,7 @@
-use crate::{agent::ExecutionContext, llm_router::router::client_for, tools::ToolBox};
+use crate::{
+    agent::ExecutionContext, llm_router::router::client_for, session::model::Session,
+    tools::ToolBox,
+};
 use async_openai::types::chat::{
     ChatCompletionMessageToolCall, ChatCompletionMessageToolCalls,
     ChatCompletionRequestAssistantMessageArgs, ChatCompletionRequestSystemMessageArgs,
@@ -15,7 +18,7 @@ pub async fn chat_completion(
     let client = client_for(model)?;
     let mut messages = vec![];
 
-    let context = ExecutionContext::new();
+    let context = ExecutionContext::new(Session::new(String::new(), None));
 
     if let Some(system) = system {
         messages.push(

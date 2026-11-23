@@ -6,6 +6,7 @@ use ai_agent::{
 };
 use std::sync::Arc;
 use tracing::Level;
+use uuid::Uuid;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -96,7 +97,7 @@ async fn run_demo(
     let agent = Agent::new(DEEPSEEK_FLASH, Some(SYSTEM_PROMPT), toolbox)
         .with_max_steps(10)
         .with_before_llm_callback(callback);
-    let result = agent.run(QUERY).await?;
+    let result = agent.run(QUERY, &Uuid::new_v4().to_string()).await?;
 
     println!("Final answer: {}", result.output);
     println!("Total token usage: {}", result.context.usage.total_tokens);

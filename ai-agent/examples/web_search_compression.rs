@@ -5,6 +5,7 @@ use ai_agent::{
 use std::sync::Arc;
 use tracing::Level;
 use tracing_subscriber::FmtSubscriber;
+use uuid::Uuid;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -24,7 +25,7 @@ async fn main() -> anyhow::Result<()> {
         .with_max_steps(5)
         .with_after_tool_callback(Arc::new(SearchCompressorCallback));
 
-    let result = agent.run(query).await?;
+    let result = agent.run(query, &Uuid::new_v4().to_string()).await?;
     println!("Final answer: {}", result.output);
 
     Ok(())
