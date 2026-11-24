@@ -36,9 +36,11 @@ async fn main() -> anyhow::Result<()> {
     let agent = Agent::new(DEEPSEEK_FLASH, Some(instructions), toolbox)
         .with_before_tool_callback(Arc::new(ApprovalCallback::new(["delete_file"])))
         .with_after_tool_callback(Arc::new(SearchCompressorCallback));
-    let result = agent.run(user_input, &Uuid::new_v4().to_string()).await?;
+    let result = agent
+        .run(Some(user_input), &Uuid::new_v4().to_string(), None)
+        .await?;
 
-    println!("Answer: {}", result.output);
+    println!("Answer: {}", result.output.unwrap_or_default());
     println!(
         "steps: {}, events.len(): {}",
         result.context.current_step,

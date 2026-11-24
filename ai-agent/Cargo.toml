@@ -51,6 +51,10 @@ path = "examples/context_optimizer.rs"
 name = "multi_turn"
 path = "examples/multi_turn.rs"
 
+[[example]]
+name = "hitl"
+path = "examples/hitl.rs"
+
 [dependencies]
 macros = { workspace = true }
 

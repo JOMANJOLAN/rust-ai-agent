@@ -11,22 +11,26 @@ async fn main() -> anyhow::Result<()> {
     let agent = Agent::new(DEEPSEEK_FLASH, Some("你是一个全能的助手"), toolbox);
 
     let result = agent
-        .run("我叫王浩臣，本科专业是计算机科学与技术。", "turn1")
+        .run(
+            Some("我叫 Leisureman ，本科专业是计算机科学与技术。"),
+            "turn1",
+            None,
+        )
         .await?;
 
-    println!("Turn1 answer1: {}", result.output);
+    println!("Turn1 answer1: {}", result.output.unwrap_or_default());
 
     let result = agent
-        .run("我叫什么名字，我的本科专业是什么？", "turn2")
+        .run(Some("我叫什么名字，我的本科专业是什么？"), "turn2", None)
         .await?;
 
-    println!("Turn2 answer1: {}", result.output);
+    println!("Turn2 answer1: {}", result.output.unwrap_or_default());
 
     let result = agent
-        .run("我叫什么名字，我的本科专业是什么？", "turn1")
+        .run(Some("我叫什么名字，我的本科专业是什么？"), "turn1", None)
         .await?;
 
-    println!("Turn1 answer2: {}", result.output);
+    println!("Turn1 answer2: {}", result.output.unwrap_or_default());
 
     Ok(())
 }

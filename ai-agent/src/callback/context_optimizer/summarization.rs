@@ -1,5 +1,5 @@
 use crate::{
-    agent::{ContentItem, ExecutionContext, llm_request::LlmRequest},
+    agent::{ContentItem, ExecutionContext, event::ToolCall, llm_request::LlmRequest},
     callback::context_optimizer::find_safe_start,
     llm_router::router::client_for,
 };
@@ -121,9 +121,9 @@ fn format_history(items: &[ContentItem]) -> String {
                 let preview = content.chars().take(500).collect::<String>();
                 format!("[{}]: {}\n", role, preview)
             }
-            ContentItem::ToolCall {
+            ContentItem::ToolCall(ToolCall {
                 name, arguments, ..
-            } => {
+            }) => {
                 format!("[tool call]: {}({})\n", name, arguments)
             }
             ContentItem::ToolResult { name, content, .. } => {

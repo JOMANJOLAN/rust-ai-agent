@@ -97,9 +97,11 @@ async fn run_demo(
     let agent = Agent::new(DEEPSEEK_FLASH, Some(SYSTEM_PROMPT), toolbox)
         .with_max_steps(10)
         .with_before_llm_callback(callback);
-    let result = agent.run(QUERY, &Uuid::new_v4().to_string()).await?;
+    let result = agent
+        .run(Some(QUERY), &Uuid::new_v4().to_string(), None)
+        .await?;
 
-    println!("Final answer: {}", result.output);
+    println!("Final answer: {}", result.output.unwrap_or_default());
     println!("Total token usage: {}", result.context.usage.total_tokens);
 
     Ok(())

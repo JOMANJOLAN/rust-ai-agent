@@ -2,6 +2,8 @@ use crate::{
     agent::event::Event,
     session::model::{Session, State},
 };
+use async_openai::types::chat::CompletionUsage;
+use std::ops::{Add, AddAssign};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -11,11 +13,35 @@ pub struct TokenUsage {
     pub total_tokens: u32,
 }
 
-impl TokenUsage {
-    pub fn add(&mut self, prompt_tokens: u32, completion_tokens: u32, total_tokens: u32) {
+impl From<CompletionUsage> for TokenUsage {
+    fn from(usage: CompletionUsage) -> Self {
+        Self {
+            prompt_tokens: usage.prompt_tokens,
+            completion_tokens: usage.completion_tokens,
+            total_tokens: usage.total_tokens,
+        }
+    }
+}
+
+impl Add for TokenUsage {
+    type Output = Self;
+
+    fn add(mut self, rhs: Self) -> Self::Output {
+        let Self {
+            prompt_tokens,
+            completion_tokens,
+            total_tokens,
+        } = rhs;
         self.prompt_tokens += prompt_tokens;
         self.completion_tokens += completion_tokens;
         self.total_tokens += total_tokens;
+        self
+    }
+}
+
+impl AddAssign for TokenUsage {
+    fn add_assign(&mut self, rhs: Self) {
+        *self = self.add(rhs);
     }
 }
 

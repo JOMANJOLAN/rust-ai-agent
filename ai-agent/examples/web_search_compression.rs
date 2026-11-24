@@ -25,8 +25,10 @@ async fn main() -> anyhow::Result<()> {
         .with_max_steps(5)
         .with_after_tool_callback(Arc::new(SearchCompressorCallback));
 
-    let result = agent.run(query, &Uuid::new_v4().to_string()).await?;
-    println!("Final answer: {}", result.output);
+    let result = agent
+        .run(Some(query), &Uuid::new_v4().to_string(), None)
+        .await?;
+    println!("Final answer: {}", result.output.unwrap_or_default());
 
     Ok(())
 }

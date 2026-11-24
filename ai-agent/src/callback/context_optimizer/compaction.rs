@@ -1,4 +1,4 @@
-use crate::agent::{ContentItem, llm_request::LlmRequest};
+use crate::agent::{ContentItem, event::ToolCall, llm_request::LlmRequest};
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -13,11 +13,11 @@ impl Compaction {
 
         for (i, item) in request.contents.iter_mut().enumerate() {
             match item {
-                ContentItem::ToolCall {
+                ContentItem::ToolCall(ToolCall {
                     tool_call_id,
                     arguments,
                     ..
-                } => {
+                }) => {
                     call_args.insert(tool_call_id.clone(), arguments.clone());
                 }
                 ContentItem::ToolResult {

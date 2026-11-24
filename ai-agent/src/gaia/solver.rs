@@ -183,7 +183,13 @@ pub async fn solve_problem_with_tools(
 ) -> anyhow::Result<GaiaOutput> {
     let agent = Agent::new(model, Some(system), toolbox);
     let result = agent
-        .run_structured(prompt, &Uuid::new_v4().to_string())
+        .run_structured(Some(prompt), &Uuid::new_v4().to_string(), None)
         .await?;
-    Ok(result.output)
+    match result.output {
+        Some(output) => Ok(output),
+        None => Err(anyhow::anyhow!(
+            "Unexpected pending tool calls: {:#?}.",
+            result.pending_tool_calls
+        )),
+    }
 }

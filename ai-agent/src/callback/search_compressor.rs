@@ -2,6 +2,7 @@ use crate::{
     agent::{
         ContentItem, ExecutionContext, ToolResultStatus,
         callback::{AfterToolCallback, ToolResultView},
+        event::ToolCall,
     },
     knowledge_base::{chunk::fixed_length_chunking, search::vector_search},
 };
@@ -68,11 +69,11 @@ fn extract_query<'a>(context: &'a ExecutionContext, tool_call_id: &'a str) -> Op
         .iter()
         .flat_map(|event| &event.content)
         .find_map(|item| match item {
-            ContentItem::ToolCall {
+            ContentItem::ToolCall(ToolCall {
                 tool_call_id: id,
                 name,
                 arguments,
-            } if tool_call_id == id && name == "web_search" => {
+            }) if tool_call_id == id && name == "web_search" => {
                 arguments.get("query").and_then(Value::as_str)
             }
             _ => None,

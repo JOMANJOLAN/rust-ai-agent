@@ -12,6 +12,23 @@ pub trait Tool: Sync + Send {
 
     async fn execute(&self, args_json: &str, context: &ExecutionContext) -> anyhow::Result<String>;
 
+    fn requires_confirmation(&self) -> bool {
+        false
+    }
+
+    fn comfirmation_message_template(&self) -> &dyn Fn(&str, &Value) -> String {
+        &|name, arguments| {
+            format!(
+                "The agent wants to execute '{}' with arguments: {}. Do you approve?",
+                name, arguments
+            )
+        }
+    }
+
+    fn get_confirmation_message(&self, arguments: &Value) -> String {
+        self.comfirmation_message_template()(self.name(), arguments)
+    }
+
     fn definition(&self) -> anyhow::Result<ChatCompletionTools> {
         let function = FunctionObjectArgs::default()
             .name(self.name())

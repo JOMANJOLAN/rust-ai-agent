@@ -1,5 +1,6 @@
 use crate::agent::{
     ContentItem, ExecutionContext,
+    event::ToolCall,
     llm_request::{BeforeLlmCallback, LlmRequest},
 };
 use std::collections::HashSet;
@@ -103,9 +104,9 @@ pub fn count_tokens(_model: &str, request: &LlmRequest) -> usize {
     for content in &request.contents {
         total += 4 + match content {
             ContentItem::Message { content, .. } => bpe.encode_ordinary(content).len(),
-            ContentItem::ToolCall {
+            ContentItem::ToolCall(ToolCall {
                 name, arguments, ..
-            } => {
+            }) => {
                 bpe.encode_ordinary(name).len() + bpe.encode_ordinary(&arguments.to_string()).len()
             }
             ContentItem::ToolResult { content, .. } => bpe.encode_ordinary(content).len(),
@@ -120,7 +121,7 @@ fn find_safe_start(contents: &[ContentItem], mut start: usize) -> usize {
         let call_ids = contents[start..]
             .iter()
             .flat_map(|item| match item {
-                ContentItem::ToolCall { tool_call_id, .. } => Some(tool_call_id.as_str()),
+                ContentItem::ToolCall(ToolCall { tool_call_id, .. }) => Some(tool_call_id.as_str()),
                 _ => None,
             })
             .collect::<HashSet<_>>();
@@ -141,7 +142,7 @@ fn find_safe_start(contents: &[ContentItem], mut start: usize) -> usize {
             break;
         }
 
-        let Some(index) = contents[..start].iter().position(|item| matches!(item, ContentItem::ToolCall { tool_call_id, .. } if missing_call_ids.contains(tool_call_id.as_str()))) else {
+        let Some(index) = contents[..start].iter().position(|item| matches!(item, ContentItem::ToolCall(ToolCall { tool_call_id, .. }) if missing_call_ids.contains(tool_call_id.as_str()))) else {
             break;
         };
 

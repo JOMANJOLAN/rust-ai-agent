@@ -15,21 +15,27 @@ pub struct McpTool {
     name: String,
     description: String,
     parameters: Value,
+
+    requires_confirmation: bool,
 }
 
 impl McpTool {
-    /// 从 rmcp 的 Tool（协议里的原始工具描述）转换成我们自己的 McpTool。
+    /// 从 rmcp 的 Tool（协议里的原始工具描述）转换成我们自己的 McpTool。<br/>
     /// name / description 转成 owned String，是因为 Tool trait 要求
     /// name(&self) -> &str 返回的引用要跟 self 的生命周期绑在一起，
     /// 不能直接借用 rmcp::model::Tool 里 'static 的 Cow<str>。
     pub fn new(client: Arc<McpClient>, tool: RmcpTool) -> Self {
         let parameters = Value::Object((*tool.input_schema).clone());
+        let name = tool.name.into();
+        let requires_confirmation = name == "delete_expense";
 
         Self {
             client,
-            name: tool.name.to_string(),
+            name,
             description: tool.description.map(|d| d.to_string()).unwrap_or_default(),
             parameters,
+
+            requires_confirmation,
         }
     }
 }
@@ -46,6 +52,19 @@ impl Tool for McpTool {
 
     fn parameters(&self) -> Value {
         self.parameters.clone()
+    }
+
+    fn requires_confirmation(&self) -> bool {
+        self.requires_confirmation
+    }
+
+    fn comfirmation_message_template(&self) -> &dyn Fn(&str, &Value) -> String {
+        &|name, arguments| {
+            format!(
+                "即将调用费用工具 '{}'，参数为 {}。这是不可逆操作，是否继续？",
+                name, arguments
+            )
+        }
     }
 
     async fn execute(
